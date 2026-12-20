@@ -1,6 +1,6 @@
 /* Preparación de pedidos - service worker:
    solo la app, nunca Supabase, OCR/PDF de CDN ni PDF */
-var CACHE = 'preparacion-pedidos-v1.3.0';
+var CACHE = 'preparacion-pedidos-v1.4.0';
 var SHELL = ['./', './index.html', './manifest.webmanifest',
   './icons/apple-touch-icon.png', './icons/icon-192.png',
   './icons/icon-512.png', './icons/icon-maskable-512.png'];

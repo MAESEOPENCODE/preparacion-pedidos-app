@@ -755,6 +755,50 @@
       .acct-card h2{font-size:1.2rem}
       .review-order{padding:.85rem;border-left-width:4px}
 
+
+      /* ===== Orden pantalla principal v1.4 ===== */
+      .sm-header{padding:calc(.5rem + env(safe-area-inset-top,0px)) .9rem .55rem}
+      .sm-badge{width:2.3rem;height:2.3rem;font-size:.98rem;border-radius:.6rem}
+      .sm-title{font-size:1.18rem}
+      .sm-brand{font-size:.56rem;letter-spacing:.26em}
+      .home-actions{display:flex;flex-direction:column;gap:1rem;margin:.15rem 0 1rem}
+      .action-section{display:flex;flex-direction:column;gap:.5rem}
+      .action-section-title{display:flex;align-items:center;gap:.6rem;font-size:.72rem;font-weight:700;
+        letter-spacing:.14em;text-transform:uppercase;color:var(--dim)}
+      .action-section-title::after{content:"";flex:1;height:1px;background:var(--border)}
+      .action-grid{display:grid;grid-template-columns:1fr 1fr;gap:.55rem}
+      .home-actions .action-btn{display:flex;flex-direction:row;align-items:center;gap:.65rem;
+        min-height:4.35rem;height:4.35rem;padding:.7rem .75rem;border-radius:.75rem;
+        background:var(--surface);color:var(--text);border:1px solid var(--border);box-shadow:var(--shadow);
+        text-align:left;overflow:hidden}
+      .home-actions .action-btn .icon-xl{grid-row:auto;width:2.25rem;height:2.25rem;padding:.52rem;
+        border-radius:.6rem;background:var(--teal-50);color:var(--teal-800);flex:0 0 auto}
+      .home-actions .action-btn .txt{display:flex;flex-direction:column;min-width:0;gap:.12rem}
+      .home-actions .action-btn .big{font-family:var(--font-sans);font-size:.96rem;font-weight:700;
+        line-height:1.15;white-space:normal;overflow-wrap:normal;word-break:normal}
+      .home-actions .action-btn .sub{font-size:.76rem;line-height:1.2;color:var(--dim);
+        white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+      .home-actions .action-btn.primary{background:linear-gradient(125deg,var(--orange),var(--orange-dark));
+        color:#fff;border:0;box-shadow:0 4px 14px rgba(201,95,28,.22)}
+      .home-actions .action-btn.primary .icon-xl{background:rgba(255,255,255,.2);color:#fff}
+      .home-actions .action-btn.primary .sub{color:rgba(255,255,255,.92)}
+      .home-actions .action-btn.secondary{width:100%;min-height:3.1rem;height:3.1rem;padding:.5rem .75rem;
+        box-shadow:none;background:var(--surface-alt)}
+      .home-actions .action-btn.secondary .icon-xl{width:2rem;height:2rem;padding:.45rem}
+      .home-actions .action-btn.secondary .big{font-size:.92rem}
+      .home-actions .action-btn.secondary .sub{font-size:.76rem}
+      .home-actions .action-btn.teal{background:var(--surface);color:var(--text);border:1px solid var(--border)}
+      .home-actions .action-btn.teal .sub{color:var(--dim)}
+      .home-actions .action-btn.teal .icon-xl{background:var(--teal-50);color:var(--teal-800)}
+      @media (prefers-color-scheme:dark){
+        .home-actions .action-btn .icon-xl,.home-actions .action-btn.teal .icon-xl{background:var(--surface-alt);color:#7fd1dd}
+        .home-actions .action-btn.primary .icon-xl{background:rgba(255,255,255,.2);color:#fff}
+      }
+      @media (max-width:22rem){
+        .home-actions .action-btn{gap:.5rem;padding:.6rem}
+        .home-actions .action-btn .big{font-size:.88rem}
+        .home-actions .action-btn .sub{font-size:.7rem}
+      }
     </style>
   </head>
   <body>
@@ -1308,45 +1352,54 @@
           return String(b.loadedAt || "").localeCompare(String(a.loadedAt || ""));
         });
 
-        var html = '<div role="tablist" aria-label="Pedidos o cargados" class="tabs">' +
+        var tabsHtml = '<div role="tablist" aria-label="Pedidos o cargados" class="tabs">' +
           '<button type="button" role="tab" class="tab" data-action="tab" data-tab="pedidos" aria-selected="' +
             (homeTab === "pedidos") + '">' + icon("packageCheck") + "Pedidos · " + pendingCount + "</button>" +
           '<button type="button" role="tab" class="tab" data-action="tab" data-tab="cargados" aria-selected="' +
             (homeTab === "cargados") + '">' + icon("truck") + "Cargados · " + loadedCount + "</button>" +
           "</div>";
-
+        var html = "";
         if (homeTab === "pedidos") {
-          html += '<div class="actions">' +
-            '<button type="button" class="action-btn primary" data-action="scan-botijo">' +
+          html += '<div class="home-actions">' +
+            '<section class="action-section" aria-label="Con Botijo">' +
+            '<h2 class="action-section-title">Con Botijo</h2>' +
+            '<div class="action-grid">' +
+            '<button type="button" class="action-btn primary" data-action="scan-botijo" aria-label="Escanear con Botijo: foto al chat">' +
             icon("camera", "icon-xl") +
-            '<span class="big">Escanear con Botijo</span>' +
-            '<span class="sub">Foto al chat: Botijo lo lee, también a mano, y te lo devuelve listo.</span></button>' +
-            '<button type="button" class="action-btn primary" data-action="pdf-botijo">' +
+            '<span class="txt"><span class="big">Escanear con Botijo</span>' +
+            '<span class="sub">Foto al chat</span></span></button>' +
+            '<button type="button" class="action-btn" data-action="pdf-botijo" aria-label="PDF con Botijo: enviar un PDF">' +
             icon("fileText", "icon-xl") +
-            '<span class="big">PDF con Botijo</span>' +
-            '<span class="sub">Elige un PDF, aunque traiga varios pedidos: Botijo los lee y te devuelve los pedidos listos para pegar.</span></button>' +
-            '<button type="button" class="action-btn" data-action="botijo-paste">' +
+            '<span class="txt"><span class="big">PDF con Botijo</span>' +
+            '<span class="sub">Varios pedidos</span></span></button>' +
+            "</div>" +
+            '<button type="button" class="action-btn secondary" data-action="botijo-paste" aria-label="Pegar pedido de Botijo">' +
             icon("fileText", "icon-xl") +
-            '<span class="big">Pegar pedido de Botijo</span>' +
-            '<span class="sub">Pega el código de Botijo y revísalo</span></button>' +
-            '<button type="button" class="action-btn primary" data-action="scan-camera">' +
+            '<span class="txt"><span class="big">Pegar pedido de Botijo</span>' +
+            '<span class="sub">Pega el código que te devuelva</span></span></button>' +
+            "</section>" +
+            '<section class="action-section" aria-label="Sin Botijo">' +
+            '<h2 class="action-section-title">Sin Botijo</h2>' +
+            '<div class="action-grid">' +
+            '<button type="button" class="action-btn" data-action="scan-camera" aria-label="Escanear pedido con la cámara">' +
             icon("camera", "icon-xl") +
-            '<span class="big">Escanear pedido</span>' +
-            '<span class="sub">Cámara directa, revisión antes de guardar</span></button>' +
-            '<button type="button" class="action-btn" data-action="scan-gallery">' +
+            '<span class="txt"><span class="big">Escanear</span>' +
+            '<span class="sub">Cámara directa</span></span></button>' +
+            '<button type="button" class="action-btn" data-action="scan-gallery" aria-label="Galería: fotos de pedidos ya hechas">' +
             icon("image", "icon-xl") +
-            '<span class="big">Galería</span>' +
-            '<span class="sub">Fotos de pedidos ya hechas</span></button>' +
-            '<button type="button" class="action-btn teal" data-action="scan-pdf">' +
+            '<span class="txt"><span class="big">Galería</span>' +
+            '<span class="sub">Fotos guardadas</span></span></button>' +
+            '<button type="button" class="action-btn" data-action="scan-pdf" aria-label="PDF: uno o varios pedidos">' +
             icon("fileText", "icon-xl") +
-            '<span class="big">PDF</span>' +
-            '<span class="sub">Uno o varios pedidos; los duplicados se descartan</span></button>' +
-            '<button type="button" class="action-btn" data-action="manual">' +
+            '<span class="txt"><span class="big">PDF</span>' +
+            '<span class="sub">Varios pedidos</span></span></button>' +
+            '<button type="button" class="action-btn" data-action="manual" aria-label="Meter a mano: escribir las líneas">' +
             icon("keyboard", "icon-xl") +
-            '<span class="big">Meter a mano</span>' +
-            '<span class="sub">Escribes tú las líneas del pedido</span></button>' +
-            "</div>";
+            '<span class="txt"><span class="big">A mano</span>' +
+            '<span class="sub">Escribir líneas</span></span></button>' +
+            "</div></section></div>";
         }
+        html += tabsHtml;
 
         if (orders.length > 3) {
           html += '<label class="search">' + icon("search") +
