@@ -672,11 +672,12 @@
       .action-btn.primary .icon-xl{background:rgba(255,255,255,.2);color:#fff}
       .action-btn.teal .icon-xl{background:rgba(255,255,255,.16);color:#fff}
       .actions .action-btn[data-action="scan-botijo"]{order:1}
-      .actions .action-btn[data-action="scan-camera"]{order:2}
+      .actions .action-btn[data-action="pdf-botijo"]{order:2}
       .actions .action-btn[data-action="botijo-paste"]{order:3}
-      .actions .action-btn[data-action="scan-gallery"]{order:4}
-      .actions .action-btn[data-action="scan-pdf"]{order:5}
-      .actions .action-btn[data-action="manual"]{order:6}
+      .actions .action-btn[data-action="scan-camera"]{order:4}
+      .actions .action-btn[data-action="scan-gallery"]{order:5}
+      .actions .action-btn[data-action="scan-pdf"]{order:6}
+      .actions .action-btn[data-action="manual"]{order:7}
       @media (prefers-color-scheme:dark){.action-btn .icon-xl{background:var(--surface-alt);color:#7fd1dd}}
 
       /* Pestanas discretas */
@@ -794,6 +795,7 @@
     <input type="file" id="restore-file" accept="application/json,.json" class="sr-only" aria-label="Elegir la copia de seguridad" />
     <input type="file" id="camera-file" accept="image/*" capture="environment" class="sr-only" aria-label="Hacer una foto del pedido" />
     <input type="file" id="botijo-file" accept="image/*" class="sr-only" aria-label="Foto del pedido para Botijo" />
+    <input type="file" id="botijo-pdf-file" accept="application/pdf,.pdf" class="sr-only" aria-label="PDF de pedidos para Botijo" />
     <input type="file" id="gallery-file" accept="image/*" multiple class="sr-only" aria-label="Elegir fotos de pedidos de la galería" />
     <input type="file" id="pdf-file" accept="application/pdf,.pdf" multiple class="sr-only" aria-label="Elegir PDF de pedidos" />
     <div id="progress-overlay" class="progress-overlay" hidden>
@@ -1319,6 +1321,10 @@
             icon("camera", "icon-xl") +
             '<span class="big">Escanear con Botijo</span>' +
             '<span class="sub">Foto al chat: Botijo lo lee, también a mano, y te lo devuelve listo.</span></button>' +
+            '<button type="button" class="action-btn primary" data-action="pdf-botijo">' +
+            icon("fileText", "icon-xl") +
+            '<span class="big">PDF con Botijo</span>' +
+            '<span class="sub">Elige un PDF, aunque traiga varios pedidos: Botijo los lee y te devuelve los pedidos listos para pegar.</span></button>' +
             '<button type="button" class="action-btn" data-action="botijo-paste">' +
             icon("fileText", "icon-xl") +
             '<span class="big">Pegar pedido de Botijo</span>' +
@@ -2147,6 +2153,8 @@
         if (action === "scan-botijo") {
           pedBotijoMode = true;
           pedOpenCamera();
+        } else if (action === "pdf-botijo") {
+          document.getElementById("botijo-pdf-file").click();
         } else if (action === "botijo-paste") {
           navigate({ kind: "botijoPaste" });
         } else if (action === "botijo-import") {
@@ -2486,6 +2494,11 @@
         var file = event.target.files && event.target.files[0];
         event.target.value = "";
         if (file) pedShareBotijo(file);
+      });
+      document.getElementById("botijo-pdf-file").addEventListener("change", function (event) {
+        var file = event.target.files && event.target.files[0];
+        event.target.value = "";
+        if (file) pedShareBotijoPdf(file);
       });
       document.getElementById("pdf-file").addEventListener("change", function (event) {
         var files = event.target.files;
@@ -2988,45 +3001,66 @@
          Formato documentado en FORMATO-BOTIJO.md. */
       var pedBotijoMode = false;
       var BOTIJO_TEXT = "Botijo, léeme este pedido para Preparación de pedidos";
-      function pedShareBotijo(blob) {
+      var BOTIJO_PDF_TEXT = "Botijo, léeme estos pedidos del PDF para Preparación de pedidos";
+      function pedShareBotijoFile(blob, name, mime, text, title, fallbackMsg) {
         var file = blob;
         try {
-          if (!(blob instanceof File)) {
-            file = new File([blob], "pedido-para-botijo.jpg",
-              { type: blob.type || "image/jpeg" });
+          if (!(blob instanceof File) || blob.name !== name) {
+            file = new File([blob], name, { type: mime || blob.type || "" });
           }
         } catch (e) { file = blob; }
-        if (window.PedidosAndroid && window.PedidosAndroid.shareImage) {
+        if (window.PedidosAndroid &&
+            (window.PedidosAndroid.shareFile || window.PedidosAndroid.shareImage)) {
           var reader = new FileReader();
           reader.onload = function () {
             var b64 = String(reader.result || "").split(",")[1] || "";
-            window.PedidosAndroid.shareImage(b64, "pedido-para-botijo.jpg", BOTIJO_TEXT);
+            if (window.PedidosAndroid.shareFile) {
+              window.PedidosAndroid.shareFile(b64, name, text, mime);
+            } else {
+              window.PedidosAndroid.shareImage(b64, name, text);
+            }
           };
           reader.readAsDataURL(file);
           return;
         }
         if (navigator.share && navigator.canShare &&
             navigator.canShare({ files: [file] })) {
-          navigator.share({ files: [file], title: "Pedido para Botijo",
-            text: BOTIJO_TEXT }).catch(function () {});
+          navigator.share({ files: [file], title: title,
+            text: text }).catch(function () {});
           return;
         }
         var a = document.createElement("a");
         a.href = URL.createObjectURL(file);
-        a.download = "pedido-para-botijo.jpg";
+        a.download = name;
         document.body.appendChild(a); a.click(); a.remove();
-        showMsg("Foto guardada en Descargas. Ábrela y compártela con Botijo " +
+        showMsg(fallbackMsg, "Vale", null);
+      }
+      function pedShareBotijo(blob) {
+        pedShareBotijoFile(blob, "pedido-para-botijo.jpg", "image/jpeg",
+          BOTIJO_TEXT, "Pedido para Botijo",
+          "Foto guardada en Descargas. Ábrela y compártela con Botijo " +
           "en el chat de Muse diciendo: «" + BOTIJO_TEXT + "». " +
-          "Cuando te devuelva el código, pégalo en «Pegar pedido de Botijo».",
-          "Vale", null);
+          "Cuando te devuelva el código, pégalo en «Pegar pedido de Botijo».");
+      }
+      function pedShareBotijoPdf(file) {
+        var name = String((file && file.name) || "pedidos-para-botijo.pdf")
+          .replace(/[\\/:*?"<>|]/g, "_");
+        if (!/\.pdf$/i.test(name)) name += ".pdf";
+        pedShareBotijoFile(file, name, "application/pdf",
+          BOTIJO_PDF_TEXT, "Pedidos en PDF para Botijo",
+          "PDF guardado en Descargas. Ábrelo y compártelo con Botijo " +
+          "en el chat de Muse diciendo: «" + BOTIJO_PDF_TEXT + "». " +
+          "Botijo te devolverá los pedidos listos en un código: " +
+          "pégalo en «Pegar pedido de Botijo» y revísalos antes de guardarlos.");
       }
       function botijoPasteHtml() {
         return '<button type="button" class="back" data-action="back">' +
           icon("chevronLeft", "icon-lg") + "Volver</button>" +
           '<h1 class="form-title">Pegar pedido de Botijo</h1>' +
           '<p class="form-sub">Pega aquí el código o el enlace que te haya ' +
-          'devuelto Botijo en el chat. Lo revisas antes de guardarlo; ' +
-          'el documento original no se guarda.</p>' +
+          'devuelto Botijo en el chat. Si el PDF traía varios pedidos, ' +
+          'vienen todos en el mismo código. Los revisas antes de ' +
+          'guardarlos; el documento original no se guarda.</p>' +
           '<div class="field" style="margin-top:1rem"><label>Código de Botijo</label>' +
           '<textarea id="botijo-code" class="input" rows="6" ' +
           'placeholder="BOTIJO-PEDIDO-V1.…" autocomplete="off"></textarea></div>' +
