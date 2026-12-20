@@ -9,9 +9,7 @@
     <meta name="apple-mobile-web-app-capable" content="yes" />
     <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
     <meta name="apple-mobile-web-app-title" content="Pedidos" />
-    <link rel="icon" href="icons/icon-192.png" />
-    <link rel="manifest" href="manifest.webmanifest" />
-    <link rel="apple-touch-icon" href="icons/apple-touch-icon.png" />
+    <link rel="icon" href="data:," />
     <title>Preparación de pedidos</title>
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
@@ -681,6 +679,7 @@
     </div>
     <input type="file" id="restore-file" accept="application/json,.json" class="sr-only" aria-label="Elegir la copia de seguridad" />
     <input type="file" id="camera-file" accept="image/*" capture="environment" class="sr-only" aria-label="Hacer una foto del pedido" />
+    <input type="file" id="botijo-file" accept="image/*" class="sr-only" aria-label="Foto del pedido para Botijo" />
     <input type="file" id="gallery-file" accept="image/*" multiple class="sr-only" aria-label="Elegir fotos de pedidos de la galería" />
     <input type="file" id="pdf-file" accept="application/pdf,.pdf" multiple class="sr-only" aria-label="Elegir PDF de pedidos" />
     <div id="progress-overlay" class="progress-overlay" hidden>
@@ -1202,6 +1201,14 @@
 
         if (homeTab === "pedidos") {
           html += '<div class="actions">' +
+            '<button type="button" class="action-btn primary" data-action="scan-botijo">' +
+            icon("camera", "icon-xl") +
+            '<span class="big">Escanear con Botijo</span>' +
+            '<span class="sub">Haz la foto y compártela con Botijo en el chat: él lee el pedido, también lo escrito a mano, y te lo devuelve listo para importar.</span></button>' +
+            '<button type="button" class="action-btn" data-action="botijo-paste">' +
+            icon("fileText", "icon-xl") +
+            '<span class="big">Pegar pedido de Botijo</span>' +
+            '<span class="sub">Pega el código que te devuelva Botijo y revísalo antes de guardarlo</span></button>' +
             '<button type="button" class="action-btn primary" data-action="scan-camera">' +
             icon("camera", "icon-xl") +
             '<span class="big">Escanear pedido</span>' +
@@ -1986,6 +1993,8 @@
           }
         } else if (view.kind === "form") {
           appEl.innerHTML = formHtml(view);
+        } else if (view.kind === "botijoPaste") {
+          appEl.innerHTML = botijoPasteHtml();
         } else if (view.kind === "review") {
           appEl.innerHTML = reviewHtml(view);
         } else if (view.kind === "account") {
@@ -2021,7 +2030,16 @@
         var id = btn.getAttribute("data-id") ? Number(btn.getAttribute("data-id")) : null;
         var order = id != null ? findOrder(id) : null;
 
-        if (action === "scan-camera") {
+        if (action === "scan-botijo") {
+          pedBotijoMode = true;
+          pedOpenCamera();
+        } else if (action === "botijo-paste") {
+          navigate({ kind: "botijoPaste" });
+        } else if (action === "botijo-import") {
+          var ta = document.getElementById("botijo-code");
+          pedImportBotijo(ta ? ta.value : "");
+        } else if (action === "scan-camera") {
+          pedBotijoMode = false;
           pedOpenCamera();
         } else if (action === "scan-gallery") {
           document.getElementById("gallery-file").click();
@@ -2337,12 +2355,23 @@
       document.getElementById("camera-file").addEventListener("change", function (event) {
         var files = event.target.files;
         event.target.value = "";
-        if (files && files.length) pedHandleImages(files, "la foto");
+        if (files && files.length) {
+          if (pedBotijoMode) { pedBotijoMode = false; pedShareBotijo(files[0]); }
+          else pedHandleImages(files, "la foto");
+        }
       });
       document.getElementById("gallery-file").addEventListener("change", function (event) {
         var files = event.target.files;
         event.target.value = "";
-        if (files && files.length) pedHandleImages(files, "la galería");
+        if (files && files.length) {
+          if (pedBotijoMode) { pedBotijoMode = false; pedShareBotijo(files[0]); }
+          else pedHandleImages(files, "la galería");
+        }
+      });
+      document.getElementById("botijo-file").addEventListener("change", function (event) {
+        var file = event.target.files && event.target.files[0];
+        event.target.value = "";
+        if (file) pedShareBotijo(file);
       });
       document.getElementById("pdf-file").addEventListener("change", function (event) {
         var files = event.target.files;
@@ -2619,11 +2648,22 @@
           externalDoc: String(parsed.externalDoc || "").trim() || null,
           createdAt: new Date().toISOString(), updatedAt: new Date().toISOString(),
           completedAt: null, loadedAt: null, pallets: [], lines: [] };
+        var botijoPallets = {};
         order.lines = (parsed.lines || [])
           .filter(function (l) { return l.product && l.product.trim(); })
           .map(function (l) {
-            var pallet = { id: nextId(), type: palletType || null, quantity: 1 };
-            order.pallets.push(pallet);
+            var pallet;
+            if (l.palletGroup != null && botijoPallets[l.palletGroup]) {
+              pallet = botijoPallets[l.palletGroup];
+            } else {
+              var spec = (parsed.pallets && l.palletGroup != null)
+                ? parsed.pallets[l.palletGroup] : null;
+              pallet = { id: nextId(),
+                type: (spec && spec.type) || palletType || null,
+                quantity: (spec && spec.quantity) || 1 };
+              order.pallets.push(pallet);
+              if (l.palletGroup != null) botijoPallets[l.palletGroup] = pallet;
+            }
             var location = (l.location || "").trim() ||
               lastLocationForLine(client,
                 { code: (l.code || "").trim() || null, product: l.product.trim() }, null) || null;
@@ -2820,8 +2860,144 @@
         canvas.getContext("2d").drawImage(video, 0, 0);
         pedCloseCamera();
         canvas.toBlob(function (blob) {
-          if (blob) pedHandleImages([blob], "la foto");
+          if (!blob) return;
+          if (pedBotijoMode) { pedBotijoMode = false; pedShareBotijo(blob); }
+          else pedHandleImages([blob], "la foto");
         }, "image/jpeg", 0.92);
+      }
+
+
+      /* ===== Escaneo apoyado en Botijo =====
+         La foto se comparte con Botijo en el chat de Muse; Botijo
+         devuelve un código BOTIJO-PEDIDO-V1.<base64url> (o un enlace
+         con #botijo=<base64url>) que aquí se importa a la revisión.
+         Formato documentado en FORMATO-BOTIJO.md. */
+      var pedBotijoMode = false;
+      var BOTIJO_TEXT = "Botijo, léeme este pedido para Preparación de pedidos";
+      function pedShareBotijo(blob) {
+        var file = blob;
+        try {
+          if (!(blob instanceof File)) {
+            file = new File([blob], "pedido-para-botijo.jpg",
+              { type: blob.type || "image/jpeg" });
+          }
+        } catch (e) { file = blob; }
+        if (window.PedidosAndroid && window.PedidosAndroid.shareImage) {
+          var reader = new FileReader();
+          reader.onload = function () {
+            var b64 = String(reader.result || "").split(",")[1] || "";
+            window.PedidosAndroid.shareImage(b64, "pedido-para-botijo.jpg", BOTIJO_TEXT);
+          };
+          reader.readAsDataURL(file);
+          return;
+        }
+        if (navigator.share && navigator.canShare &&
+            navigator.canShare({ files: [file] })) {
+          navigator.share({ files: [file], title: "Pedido para Botijo",
+            text: BOTIJO_TEXT }).catch(function () {});
+          return;
+        }
+        var a = document.createElement("a");
+        a.href = URL.createObjectURL(file);
+        a.download = "pedido-para-botijo.jpg";
+        document.body.appendChild(a); a.click(); a.remove();
+        showMsg("Foto guardada en Descargas. Ábrela y compártela con Botijo " +
+          "en el chat de Muse diciendo: «" + BOTIJO_TEXT + "». " +
+          "Cuando te devuelva el código, pégalo en «Pegar pedido de Botijo».",
+          "Vale", null);
+      }
+      function botijoPasteHtml() {
+        return '<button type="button" class="back" data-action="back">' +
+          icon("chevronLeft", "icon-lg") + "Volver</button>" +
+          '<h1 class="form-title">Pegar pedido de Botijo</h1>' +
+          '<p class="form-sub">Pega aquí el código o el enlace que te haya ' +
+          'devuelto Botijo en el chat. Lo revisas antes de guardarlo; ' +
+          'el documento original no se guarda.</p>' +
+          '<div class="field" style="margin-top:1rem"><label>Código de Botijo</label>' +
+          '<textarea id="botijo-code" class="input" rows="6" ' +
+          'placeholder="BOTIJO-PEDIDO-V1.…" autocomplete="off"></textarea></div>' +
+          '<button type="button" class="btn btn-accent btn-big" style="margin-top:1rem" ' +
+          'data-action="botijo-import">' + icon("packageCheck", "icon-lg") +
+          "Revisar el pedido</button>";
+      }
+      function pedBotijoDecode(text) {
+        var t = String(text || "").trim();
+        var m = /#botijo=([A-Za-z0-9\-_]+)/.exec(t) ||
+                /BOTIJO-PEDIDO-V1\.([A-Za-z0-9\-_]+)/.exec(t);
+        if (m) {
+          var b64 = m[1].replace(/-/g, "+").replace(/_/g, "/");
+          while (b64.length % 4) b64 += "=";
+          var bin = atob(b64);
+          var bytes = new Uint8Array(bin.length);
+          for (var i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+          return JSON.parse(new TextDecoder("utf-8").decode(bytes));
+        }
+        var start = t.indexOf("{"), end = t.lastIndexOf("}");
+        if (start >= 0 && end > start) return JSON.parse(t.slice(start, end + 1));
+        throw new Error("formato");
+      }
+      function pedBotijoOrders(data) {
+        var list = (data && (data.pedidos || data.orders)) || null;
+        if (!list && data && (data.cliente || data.client)) list = [data];
+        if (!list || !list.length) throw new Error("sin pedidos");
+        var seen = {}, discarded = [];
+        var orders = list.map(function (o) {
+          var pallets = (o.palets || o.pallets || []).map(function (p) {
+            return { type: String(p.tipo || p.type || "").trim(),
+              quantity: parseNum(p.cantidad != null ? p.cantidad : p.quantity) || 1 };
+          });
+          var lines = (o.lineas || o.lines || []).map(function (l) {
+            var pg = (l.palet != null ? l.palet :
+              (l.pallet != null ? l.pallet : null));
+            return { code: String(l.codigo || l.code || "").trim(),
+              product: String(l.articulo || l.producto || l.product || "").trim(),
+              boxes: l.cajas != null ? String(l.cajas) :
+                (l.boxes != null ? String(l.boxes) : ""),
+              quantity: l.cantidad != null ? String(l.cantidad) :
+                (l.quantity != null ? String(l.quantity) : ""),
+              unit: String(l.unidad || l.unit || "").trim(),
+              note: String(l.nota || l.note || "").trim(),
+              location: String(l.ubicacion || l.location || "").trim(),
+              palletGroup: pg == null ? null : Number(pg) - 1 };
+          }).filter(function (l) { return l.product; });
+          var parsed = { client: cleanClientName(o.cliente || o.client || "") ||
+              String(o.cliente || o.client || "").trim(),
+            orderNumber: String(o.numero || o.orderNumber || "").trim(),
+            loadDate: String(o.fechaEntrega || o.loadDate || "").trim(),
+            externalDoc: String(o.docExterno || o.externalDoc || "").trim(),
+            pallets: pallets, lines: lines };
+          var key = normOrderNumber(parsed.orderNumber);
+          parsed.dup = Boolean(key && (seen[key] ||
+            findByOrderNumber(parsed.orderNumber)));
+          if (key) { seen[key] = true; if (parsed.dup) discarded.push(parsed.orderNumber); }
+          parsed.include = !parsed.dup;
+          return parsed;
+        });
+        return { orders: orders, discarded: discarded };
+      }
+      function pedImportBotijo(text) {
+        try {
+          var result = pedBotijoOrders(pedBotijoDecode(text));
+          if (!result.orders.some(function (o) { return o.lines.length; })) {
+            showMsg("El código de Botijo no trae ninguna línea de pedido. " +
+              "Pídele que te lo devuelva otra vez.", "Vale", null);
+            return;
+          }
+          navigate({ kind: "review", orders: result.orders,
+            discarded: result.discarded, source: "Botijo" });
+        } catch (e) {
+          showMsg("No he podido leer ese código. Pega el código completo " +
+            "que te devolvió Botijo (empieza por BOTIJO-PEDIDO-V1.) o su enlace.",
+            "Vale", null);
+        }
+      }
+      /* Enlace de Botijo al abrir la app: #botijo=<base64url> */
+      function pedBotijoFromHash() {
+        if (!/#botijo=/.test(location.hash || "")) return;
+        var hash = location.hash;
+        try { history.replaceState(null, "", location.pathname + location.search); }
+        catch (e) {}
+        pedImportBotijo(hash);
       }
 
       /* ===== Pantalla de revisión editable ===== */
@@ -3457,15 +3633,8 @@
         historyOk = false;
       }
       render();
+      pedBotijoFromHash();
       pedInit();
-    </script>
-      <script>
-      if ("serviceWorker" in navigator &&
-          /^https?:$/.test(window.location.protocol)) {
-        window.addEventListener("load", function () {
-          navigator.serviceWorker.register("sw.js").catch(function () {});
-        });
-      }
     </script>
   </body>
 </html>
