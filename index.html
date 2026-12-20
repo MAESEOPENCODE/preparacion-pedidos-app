@@ -640,6 +640,120 @@
       .camera-bar .small-btn{background:rgba(255,255,255,.14);color:#fff;border-color:rgba(255,255,255,.4)}
       .camera-hint{color:#fff;text-align:center;padding:.6rem 1rem;background:var(--teal-950);font-weight:600}
 
+
+      /* ===== Refinado profesional v1.2: proporciones finas =====
+         Botones normales, acciones en fila compacta, densidad equilibrada.
+         Objetivos tactiles >=44px sin parecer bloques de juguete. */
+      :root{--radius:.8rem;--shadow:0 1px 4px rgba(6,56,74,.07);--shadow-lg:0 8px 24px rgba(6,56,74,.16)}
+      body{font-size:15.5px;line-height:1.42}
+      main{padding:.85rem .9rem 2.25rem}
+      .icon{width:1.1rem;height:1.1rem}.icon-lg{width:1.3rem;height:1.3rem}.icon-xl{width:1.6rem;height:1.6rem}
+
+      /* Cabecera proporcionada */
+      .sm-header{padding:calc(.55rem + env(safe-area-inset-top,0px)) .9rem .6rem;box-shadow:0 2px 10px rgba(4,44,62,.28)}
+      .sm-header-in{gap:.65rem}
+      .sm-badge{width:2.5rem;height:2.5rem;border-radius:.65rem;font-size:1.05rem}
+      .sm-title{font-size:1.28rem}
+      .sm-brand{font-size:.6rem;letter-spacing:.28em;margin-top:.05rem}
+      .sync-pill{padding:.4rem .7rem;font-size:.8rem;min-height:2.5rem}
+      .sync-pill .dot2{width:.55rem;height:.55rem}
+
+      /* Acciones principales: filas compactas con icono en pastilla */
+      .actions{gap:.55rem;margin-bottom:.85rem}
+      .action-btn{display:grid;grid-template-columns:auto 1fr;column-gap:.7rem;row-gap:0;align-items:center;text-align:left;min-height:3.6rem;
+        padding:.65rem .8rem;border-radius:.75rem;box-shadow:var(--shadow)}
+      .action-btn .icon-xl{grid-row:1/span 2;width:2.35rem;height:2.35rem;padding:.55rem;border-radius:.6rem;
+        background:var(--teal-50);color:var(--teal-800);flex:0 0 auto}
+      .action-btn .big{font-size:1.02rem;line-height:1.15}
+      .action-btn .sub{display:block;font-size:.78rem;line-height:1.25;margin-top:.1rem}
+      .action-btn.primary{grid-column:1/-1;min-height:4rem;padding:.7rem .85rem;
+        box-shadow:0 4px 14px rgba(201,95,28,.25)}
+      .action-btn.primary .big{font-size:1.18rem}
+      .action-btn.primary .icon-xl{background:rgba(255,255,255,.2);color:#fff}
+      .action-btn.teal .icon-xl{background:rgba(255,255,255,.16);color:#fff}
+      .actions .action-btn[data-action="scan-botijo"]{order:1}
+      .actions .action-btn[data-action="scan-camera"]{order:2}
+      .actions .action-btn[data-action="botijo-paste"]{order:3}
+      .actions .action-btn[data-action="scan-gallery"]{order:4}
+      .actions .action-btn[data-action="scan-pdf"]{order:5}
+      .actions .action-btn[data-action="manual"]{order:6}
+      @media (prefers-color-scheme:dark){.action-btn .icon-xl{background:var(--surface-alt);color:#7fd1dd}}
+
+      /* Pestanas discretas */
+      .tabs{gap:.25rem;border-radius:.7rem;padding:.25rem;margin-bottom:.85rem;box-shadow:none}
+      .tab{min-height:2.75rem;padding:.45rem .5rem;border-radius:.55rem;font-size:.94rem;font-weight:600;gap:.4rem}
+      .tab .icon{width:1.05rem;height:1.05rem}
+
+      /* Botones normales */
+      .btn{min-height:3rem;padding:.62rem 1rem;border-radius:.65rem;font-size:.96rem;font-weight:600;gap:.45rem}
+      .btn-big{min-height:3.25rem;padding:.7rem 1rem;font-size:1rem;border-radius:.65rem}
+      .btn .icon-lg{width:1.25rem;height:1.25rem}
+      .btn-accent{box-shadow:0 3px 10px rgba(201,95,28,.22)}
+      .small-btn{min-height:2.75rem;padding:.45rem .7rem;border-radius:.6rem;font-size:.88rem}
+      .toggle-editor{min-height:2.75rem;padding:.45rem .65rem;border-radius:.6rem;font-size:.9rem}
+      .detail-actions{gap:.45rem;margin-top:1.25rem}
+      .detail-actions button{min-height:2.85rem;padding:.55rem .85rem;border-radius:.65rem;font-size:.93rem}
+      .backup{margin-top:1.75rem}
+      .backup button{min-height:2.75rem;padding:.5rem .75rem;border-radius:.65rem;font-size:.9rem}
+      .dialog-actions{gap:.55rem;margin-top:1rem}
+      .dialog-actions button{min-height:2.9rem;padding:.6rem;border-radius:.65rem}
+      .dialog{border-radius:.9rem;padding:1.1rem}
+      .dialog h2{font-size:1.45rem}
+      .location-save{min-height:2.85rem;padding:.55rem .85rem;border-radius:.65rem}
+      .stepper button{width:2.75rem;height:2.75rem;border-radius:.6rem;font-size:1.1rem}
+      .stepper .value{font-size:1.5rem;width:2.1rem}
+
+      /* Tarjetas con densidad equilibrada, estados sin gritar */
+      .section{margin-top:1.35rem}
+      .section-title{font-size:1.02rem;letter-spacing:.04em;gap:.4rem}
+      .cards{gap:.6rem;margin-top:.6rem}
+      .card{padding:.85rem .9rem;border-left-width:4px}
+      .card-client{font-size:1.02rem}
+      .badge{padding:.16rem .55rem;font-size:.72rem;letter-spacing:.04em}
+      .badge .icon{width:.85rem;height:.85rem}
+      .card-meta{font-size:.83rem;margin-top:.2rem}
+      .progress{height:.4rem;margin-top:.6rem}
+      .pallet-line,.location-line{font-weight:600;margin-top:.3rem;font-size:.94rem}
+      .pallet-line .icon,.location-line .icon{width:1.05rem;height:1.05rem}
+      .card-lines{font-size:.83rem}
+      .search{margin-top:.9rem;border-radius:.7rem;box-shadow:none}
+      .search input{padding:.6rem 0}
+      .empty{padding:2.5rem 0}
+      .empty .icon-xl{width:2.6rem;height:2.6rem}
+      .empty h2{font-size:1.05rem;margin-top:.7rem}
+
+      /* Detalle y lineas */
+      .detail-client{font-size:1.55rem}
+      .chip{padding:.28rem .65rem;font-size:.83rem;box-shadow:none}
+      .detail-progress{margin-top:1rem}
+      .detail-progress-head .label,.detail-progress-head .pct{font-size:1.05rem}
+      .detail-progress .progress{height:.55rem}
+      .banner{padding:.65rem .75rem;font-weight:600;border-radius:.65rem}
+      .panel{margin-top:1rem;padding:.9rem}
+      .pallet-card{padding:.75rem;border-radius:.7rem}
+      .pallet-code{flex-basis:2.4rem;height:2.4rem;border-radius:.55rem;font-size:.92rem}
+      .lines-title{font-size:1.05rem;margin-top:1.25rem;letter-spacing:.04em}
+      .line-list{gap:.6rem;margin-top:.6rem}
+      .line-toggle{gap:.8rem;padding:.8rem .85rem}
+      .check-circle{width:2.5rem;height:2.5rem;border-width:2.5px}
+      .check-circle .icon{width:1.35rem;height:1.35rem}
+      .line-product{font-size:1rem}
+      .line-qty .value{font-size:2.1rem}
+      .line-qty .unit{font-size:.75rem;margin-top:.1rem}
+      .location-form{padding:0 .85rem .85rem}
+      .location-form input{padding:.6rem .7rem;border-radius:.65rem}
+      .pallet-assign-wrap{padding:0 .85rem .85rem}
+      .input{padding:.62rem .7rem;border-radius:.65rem}
+      .field label,.field .field-label{font-size:.76rem;letter-spacing:.05em}
+      .form-title{font-size:1.7rem}
+      .form-lines-title{font-size:1.15rem;margin-top:1.35rem}
+      .draft-line{padding:.85rem}
+      .prepared-toggle{padding:.8rem .85rem;border-radius:.75rem;margin-top:1rem}
+      .prepared-toggle .t{font-size:1rem}
+      .acct-card{padding:.95rem}
+      .acct-card h2{font-size:1.2rem}
+      .review-order{padding:.85rem;border-left-width:4px}
+
     </style>
   </head>
   <body>
@@ -1204,15 +1318,15 @@
             '<button type="button" class="action-btn primary" data-action="scan-botijo">' +
             icon("camera", "icon-xl") +
             '<span class="big">Escanear con Botijo</span>' +
-            '<span class="sub">Haz la foto y compártela con Botijo en el chat: él lee el pedido, también lo escrito a mano, y te lo devuelve listo para importar.</span></button>' +
+            '<span class="sub">Foto al chat: Botijo lo lee, también a mano, y te lo devuelve listo.</span></button>' +
             '<button type="button" class="action-btn" data-action="botijo-paste">' +
             icon("fileText", "icon-xl") +
             '<span class="big">Pegar pedido de Botijo</span>' +
-            '<span class="sub">Pega el código que te devuelva Botijo y revísalo antes de guardarlo</span></button>' +
+            '<span class="sub">Pega el código de Botijo y revísalo</span></button>' +
             '<button type="button" class="action-btn primary" data-action="scan-camera">' +
             icon("camera", "icon-xl") +
             '<span class="big">Escanear pedido</span>' +
-            '<span class="sub">Abre la cámara directamente. Revisas lo leído antes de guardar.</span></button>' +
+            '<span class="sub">Cámara directa, revisión antes de guardar</span></button>' +
             '<button type="button" class="action-btn" data-action="scan-gallery">' +
             icon("image", "icon-xl") +
             '<span class="big">Galería</span>' +
