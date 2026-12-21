@@ -1999,12 +1999,13 @@
         if (lines.length === 0) { draft.error = "Añade al menos una línea con su descripción."; render(); return; }
         draft.error = "";
         var client = cleanClientName(draft.client) || draft.client.trim();
-        var dupOrder = draft.orderNumber.trim()
-          ? findByOrderNumber(draft.orderNumber.trim(),
-              view.mode === "edit" ? view.orderId : null) : null;
+        var dupOrder = findDuplicateOrder({
+            client: client, orderNumber: draft.orderNumber.trim(), lines: lines
+          }, view.mode === "edit" ? view.orderId : null);
         if (dupOrder) {
-          draft.error = "Ese número de pedido (" + draft.orderNumber.trim() +
-            ") ya está en la app (" + dupOrder.client + "). No se guarda duplicado.";
+          draft.error = "Ese pedido (" + draft.orderNumber.trim() + ", " +
+            dupOrder.client + ", mismas líneas) ya está en la app. " +
+            "No se guarda duplicado.";
           render(); return;
         }
         var rememberedPalletType = lastPalletTypeForClient(client);
@@ -2247,6 +2248,7 @@
           pedSaveReview(view);
         } else if (view.kind === "review" && action === "review-remove-order") {
           view.orders.splice(Number(btn.getAttribute("data-index")), 1);
+          pedRefreshReviewDups(view);
           renderKeepingScroll();
         } else if (view.kind === "review" && action === "review-add-line") {
           view.orders[Number(btn.getAttribute("data-index"))].lines.push(
@@ -2255,6 +2257,7 @@
         } else if (view.kind === "review" && action === "review-remove-line") {
           var parts = btn.getAttribute("data-index").split(":");
           view.orders[Number(parts[0])].lines.splice(Number(parts[1]), 1);
+          pedRefreshReviewDups(view);
           renderKeepingScroll();
         } else if (action === "tab") {
           homeTab = btn.getAttribute("data-tab");
@@ -2427,6 +2430,8 @@
               view.orders[Number(pp[0])].lines[Number(pp[1])];
             if (rl) rl[el.getAttribute("data-rfield")] = el.value;
           }
+          pedRefreshReviewDups(view);
+          pedPaintReviewDups(view);
           return;
         }
         if (view.kind === "form") {
@@ -2623,31 +2628,114 @@
       function normOrderNumber(n) {
         return String(n == null ? "" : n).toUpperCase().replace(/[^A-Z0-9]/g, "");
       }
-      function findByOrderNumber(num, excludeId) {
-        var key = normOrderNumber(num);
+      /* Duplicado SOLO si coinciden número + cliente + líneas (huella).
+         El mismo número con otro cliente u otras líneas es un pedido
+         distinto (caso PV027466 HAVI frente a PV027466 CONWAY) y entra. */
+      function pedFingerprintNum(v) {
+        if (typeof v === "number") return Number.isFinite(v) ? v : null;
+        var t = String(v == null ? "" : v).trim().replace(/\s+/g, "");
+        /* Miles a la española: 3.325,0 = 3325 */
+        if (/^-?\d{1,3}(\.\d{3})+(,\d+)?$/.test(t)) {
+          t = t.replace(/\./g, "").replace(",", ".");
+          var n = Number(t);
+          return Number.isFinite(n) ? n : null;
+        }
+        return parseNum(t);
+      }
+      function pedLineFingerprint(l) {
+        if (!l) return "";
+        var code = normalizeText(l.code || "").replace(/ /g, "");
+        var product = normalizeText(l.product || "");
+        if (!code && !product) return "";
+        var boxes = pedFingerprintNum(l.boxes);
+        var quantity = pedFingerprintNum(l.quantity);
+        /* Unidad: primera palabra (el OCR lee «CAJA», guardado puede
+           ser «CAJA 10 UD»; es la misma línea). */
+        var unit = normalizeText(l.unit || "").split(" ")[0] || "";
+        return (code ? "c:" + code : "p:" + product) +
+          "|" + (boxes == null ? "" : String(boxes)) +
+          "|" + (quantity == null ? "" : String(quantity)) +
+          "|" + unit;
+      }
+      function pedOrderFingerprint(o) {
+        if (!o) return "";
+        var num = normOrderNumber(o.orderNumber);
+        var client = normalizeText(cleanClientName(o.client || ""));
+        var lines = (o.lines || []).map(pedLineFingerprint)
+          .filter(Boolean).sort();
+        if (!num || !client || !lines.length) return "";
+        return num + "||" + client + "||" + lines.join(";;");
+      }
+      function findDuplicateOrder(candidate, excludeId) {
+        var key = pedOrderFingerprint(candidate);
         if (!key) return null;
         for (var i = 0; i < db.orders.length; i++) {
           var o = db.orders[i];
           if (excludeId != null && o.id === excludeId) continue;
-          if (normOrderNumber(o.orderNumber) === key) return o;
+          if (pedOrderFingerprint(o) === key) return o;
         }
         return null;
       }
+      /* Recalcula duplicados de la revisión: contra la app y contra
+         los pedidos anteriores de la misma revisión. Se llama al
+         corregir número, cliente o líneas, y antes de guardar. */
+      function pedRefreshReviewDups(view) {
+        var seen = {}, discarded = [];
+        (view.orders || []).forEach(function (o) {
+          var key = pedOrderFingerprint(o);
+          o.dup = Boolean(key && (seen[key] || findDuplicateOrder(o)));
+          if (key && !o.dup) seen[key] = true;
+          if (o.dup) discarded.push(o.orderNumber || "sin número");
+          o.include = !o.dup;
+        });
+        view.discarded = discarded;
+        return view;
+      }
+      /* Pinta el estado de duplicado sin re-renderizar, para no perder
+         el foco mientras Jose corrige número, cliente o líneas. */
+      function pedPaintReviewDups(view) {
+        var sections = appEl.querySelectorAll("[data-review-section]");
+        sections.forEach(function (sec) {
+          var o = view.orders[Number(sec.getAttribute("data-review-section"))];
+          if (!o) return;
+          sec.classList.toggle("dup", Boolean(o.dup));
+          var tag = sec.querySelector("[data-dup-tag]");
+          if (tag) {
+            tag.className = o.dup ? "dup-tag" : "ok-tag";
+            tag.textContent = o.dup ? "Duplicado · se descarta" : "Pedido nuevo";
+          }
+        });
+        var banner = document.getElementById("review-dup-banner");
+        if (banner) {
+          var has = view.discarded && view.discarded.length;
+          banner.hidden = !has;
+          var txt = banner.querySelector("[data-dup-banner-text]");
+          if (txt && has) txt.textContent =
+            "Descartado por duplicado (mismo número, cliente y líneas): " +
+            view.discarded.join(", ") + ".";
+        }
+        var saveable = view.orders.filter(function (o) { return !o.dup; }).length;
+        var btn = document.getElementById("review-save-btn");
+        if (btn) btn.disabled = !saveable;
+        var label = document.getElementById("review-save-label");
+        if (label) label.textContent = saveable === 1
+          ? "Guardar el pedido" : "Guardar los " + saveable + " pedidos";
+      }
       function touchOrder(order) { order.updatedAt = new Date().toISOString(); }
 
-      /* Importar con fusión: nunca borra; duplicado por nº de pedido se
-         descarta; mismo id gana el más reciente (updatedAt). */
+      /* Importar con fusión: nunca borra; duplicado solo si coinciden
+         número + cliente + líneas; mismo id gana el más reciente. */
       function pedFusion(actual, entrante) {
         var out = JSON.parse(JSON.stringify(actual));
         if (!Array.isArray(out.orders)) out.orders = [];
         if (typeof out.seq !== "number" || out.seq < 1) out.seq = 1;
         var res = { nuevos: 0, actualizados: 0, duplicados: 0, iguales: 0 };
         var byId = {};
-        var byNum = {};
+        var byFingerprint = {};
         out.orders.forEach(function (o) {
           byId[String(o.id)] = o;
-          var n = normOrderNumber(o.orderNumber);
-          if (n) byNum[n] = o;
+          var fp = pedOrderFingerprint(o);
+          if (fp) byFingerprint[fp] = o;
         });
         (entrante.orders || []).forEach(function (rec) {
           if (!rec || typeof rec !== "object" || !Array.isArray(rec.lines)) return;
@@ -2662,17 +2750,19 @@
             if (tNew >= tOld) {
               var idx = out.orders.indexOf(sameId);
               out.orders[idx] = copy; byId[String(copy.id)] = copy;
-              if (num) byNum[num] = copy;
+              var fpNew = pedOrderFingerprint(copy);
+              if (fpNew) byFingerprint[fpNew] = copy;
               res.actualizados++;
             } else { res.iguales++; }
             return;
           }
-          if (num && byNum[num]) { res.duplicados++; return; }
+          var fp = pedOrderFingerprint(copy);
+          if (fp && byFingerprint[fp]) { res.duplicados++; return; }
           if (copy.id == null || byId[String(copy.id)]) copy.id = out.seq++;
           else if (copy.id >= out.seq) out.seq = copy.id + 1;
           out.orders.push(copy);
           byId[String(copy.id)] = copy;
-          if (num) byNum[num] = copy;
+          if (fp) byFingerprint[fp] = copy;
           res.nuevos++;
         });
         var mem = out.mem && typeof out.mem === "object" ? out.mem : {};
@@ -2806,13 +2896,11 @@
         chunks.forEach(function (chunk) {
           var parsed = pedParseOrderText(chunk);
           if (!parsed.lines.length && !parsed.orderNumber && !parsed.client) return;
-          var key = normOrderNumber(parsed.orderNumber);
-          var dup = false;
-          if (key) {
-            if (seen[key] || findByOrderNumber(parsed.orderNumber)) dup = true;
-            seen[key] = true;
-            if (dup) discarded.push(parsed.orderNumber);
-          }
+          var key = pedOrderFingerprint(parsed);
+          var dup = Boolean(key && (seen[key] ||
+            findDuplicateOrder(parsed)));
+          if (key && !dup) seen[key] = true;
+          if (dup) discarded.push(parsed.orderNumber);
           parsed.dup = dup;
           parsed.include = !dup;
           orders.push(parsed);
@@ -3167,10 +3255,11 @@
             loadDate: String(o.fechaEntrega || o.loadDate || "").trim(),
             externalDoc: String(o.docExterno || o.externalDoc || "").trim(),
             pallets: pallets, lines: lines };
-          var key = normOrderNumber(parsed.orderNumber);
+          var key = pedOrderFingerprint(parsed);
           parsed.dup = Boolean(key && (seen[key] ||
-            findByOrderNumber(parsed.orderNumber)));
-          if (key) { seen[key] = true; if (parsed.dup) discarded.push(parsed.orderNumber); }
+            findDuplicateOrder(parsed)));
+          if (key && !parsed.dup) seen[key] = true;
+          if (parsed.dup) discarded.push(parsed.orderNumber);
           parsed.include = !parsed.dup;
           return parsed;
         });
@@ -3203,22 +3292,25 @@
 
       /* ===== Pantalla de revisión editable ===== */
       function reviewHtml(view) {
+        pedRefreshReviewDups(view);
         var html = '<button type="button" class="back" data-action="back">' +
           icon("chevronLeft", "icon-lg") + "Volver</button>";
         html += '<h1 class="form-title">Revisa lo leído</h1>';
         html += '<p class="form-sub">Esto es lo que he leído de ' + esc(view.source) +
           '. El lector puede equivocarse: corrige lo que haga falta antes de guardar. ' +
           'El documento original no se guarda.</p>';
-        if (view.discarded && view.discarded.length) {
-          html += '<p class="banner banner-warn mt-3">' + icon("fileText", "icon-lg") +
-            "<span>Descartado por duplicado (ya estaba en la app): " +
-            esc(view.discarded.join(", ")) + ".</span></p>";
-        }
+        html += '<p id="review-dup-banner" class="banner banner-warn mt-3"' +
+          (view.discarded && view.discarded.length ? "" : " hidden") + '>' +
+          icon("fileText", "icon-lg") +
+          '<span data-dup-banner-text>Descartado por duplicado ' +
+          "(mismo número, cliente y líneas): " +
+          esc((view.discarded || []).join(", ")) + ".</span></p>";
         view.orders.forEach(function (o, oi) {
-          html += '<section class="review-order' + (o.dup ? " dup" : "") + '">';
+          html += '<section class="review-order' + (o.dup ? " dup" : "") +
+            '" data-review-section="' + oi + '">';
           html += '<div style="display:flex;gap:.5rem;align-items:center;flex-wrap:wrap">' +
-            (o.dup ? '<span class="dup-tag">Duplicado · se descarta</span>'
-                   : '<span class="ok-tag">Pedido nuevo</span>') +
+            (o.dup ? '<span class="dup-tag" data-dup-tag>Duplicado · se descarta</span>'
+                   : '<span class="ok-tag" data-dup-tag>Pedido nuevo</span>') +
             '<span class="dim small">Pedido ' + (oi + 1) + " de " + view.orders.length + "</span>" +
             '<button type="button" class="small-btn" style="margin-left:auto" ' +
             'data-action="review-remove-order" data-index="' + oi + '">' +
@@ -3258,22 +3350,23 @@
           html += "</section>";
         });
         var saveable = view.orders.filter(function (o) { return !o.dup; }).length;
-        html += '<button type="button" class="btn btn-accent btn-big" style="margin-top:1.25rem" ' +
+        html += '<button type="button" id="review-save-btn" class="btn btn-accent btn-big" style="margin-top:1.25rem" ' +
           'data-action="review-save"' + (saveable ? "" : " disabled") + ">" +
           icon("packageCheck", "icon-lg") +
+          '<span id="review-save-label">' +
           (saveable === 1 ? "Guardar el pedido" : "Guardar los " + saveable + " pedidos") +
-          "</button>";
+          "</span></button>";
         html += '<p class="hint">Cada artículo entra en su propio palet, con el tipo de palet ' +
           'recordado de ese cliente y la ubicación recordada de cada artículo. ' +
           'Después puedes mezclar palets en el detalle.</p>';
         return html;
       }
       function pedSaveReview(view) {
+        pedRefreshReviewDups(view);
         var created = [], skippedDup = [], skippedBad = [];
         view.orders.forEach(function (o) {
-          if (o.dup) { skippedDup.push(o.orderNumber || "sin número"); return; }
-          if (o.orderNumber && findByOrderNumber(o.orderNumber)) {
-            skippedDup.push(o.orderNumber); return;
+          if (o.dup || findDuplicateOrder(o)) {
+            skippedDup.push(o.orderNumber || "sin número"); return;
           }
           var hasLines = o.lines.some(function (l) { return l.product && l.product.trim(); });
           if (!o.client.trim() || !hasLines) {
